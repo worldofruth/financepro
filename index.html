@@ -605,6 +605,12 @@ function applyLink(x){if(x.applique||!x.fait)return;var g=linkTarget(x.lien);if(
 function undoLink(x){if(!x.applique)return;var g=linkTarget(x.appLien||x.lien),m=num(x.appMontant);
   if(g){if(g.t==='e')g.o.solde=Math.round((num(g.o.solde)-m)*100)/100;else g.o.reste=Math.round((num(g.o.reste)+m)*100)/100}
   x.applique=false;x.appMontant=0;x.appLien=''}
+function syncLinks(){
+  var map={},cur=keyForDate(new Date()),changed=false,ks=Object.keys(S.mois).sort();
+  ks.forEach(function(k){S.mois[k].ordre.forEach(function(r){if(r.lien&&linkTarget(r.lien))map[r.nom.trim().toLowerCase()]=r.lien})});
+  ks.forEach(function(k){S.mois[k].ordre.forEach(function(r){var l=map[r.nom.trim().toLowerCase()];if(r.lien||!l)return;
+    r.lien=l;changed=true;if(r.fait&&k<=cur){r.applique=true;r.appMontant=num(r.montant);r.appLien=l}})});
+  return changed}
 function linkOpts(){return [['','Rien, je coche seulement']].concat(
   S.epargne.map(function(p){return ['e:'+p.id,'Ma cagnotte : '+p.nom]}),
   S.dettes.map(function(d){return ['d:'+d.id,'Ma dette : '+d.nom]}))}
@@ -614,9 +620,7 @@ var LISTS={
   ordre:{t:'Le jour J',scr:'dans l\'ordre',month:true,f:function(x){return [field('nom','Nom',x.nom,{ph:'Épargne, don, remboursement…'}),field('montant','Montant',x.montant,{num:1,ph:'0'}),
       field('lien','Quand je coche, ça va dans',x.lien||'',{type:'select',opts:linkOpts(),help:(S.epargne.length||S.dettes.length)?'Le montant s\'ajoute à la cagnotte, ou se retire de la dette, quand tu coches. Si tu décoches, c\'est annulé.':'Crée d\'abord une cagnotte (onglet Épargne) ou une dette (onglet Dettes) pour pouvoir la relier ici.'})]},
     set:function(x,v){undoLink(x);x.nom=v.nom||'Ligne';x.montant=num(v.montant);x.lien=v.lien||'';applyLink(x);
-      if(x.lien){var nm=x.nom.trim().toLowerCase(),cur=keyForDate(new Date());Object.keys(S.mois).forEach(function(k){S.mois[k].ordre.forEach(function(r){
-        if(r===x||r.lien||r.nom.trim().toLowerCase()!==nm)return;r.lien=x.lien;
-        if(r.fait&&k<=UI.key){r.applique=true;r.appMontant=num(r.montant);r.appLien=x.lien}})})}},make:function(){return {id:uid(),nom:'',montant:0,fait:false,lien:''}}},
+      syncLinks()},make:function(){return {id:uid(),nom:'',montant:0,fait:false,lien:''}}},
   prelev:{t:'Prélèvement',scr:'ce qui part',month:true,f:function(x){return [field('nom','Nom',x.nom,{ph:'Téléphone, abonnement…'}),'<div class="line2">'+field('montant','Montant',x.montant,{num:1,ph:'0'})+field('jour','Le',x.jour,{num:1,ph:'jour'})+'</div>']},
     set:function(x,v){x.nom=v.nom||'Prélèvement';x.montant=num(v.montant);x.jour=v.jour?Math.min(31,Math.max(1,parseInt(v.jour,10)||1)):''},make:function(){return {id:uid(),nom:'',montant:0,jour:'',fait:false}}},
   env:{t:'Enveloppe',scr:'mon budget',month:true,f:function(x){return [field('nom','Nom',x.nom,{ph:'Courses, sorties, beauté…'}),field('budget','Budget du mois',x.budget,{num:1,ph:'0'})]},
@@ -747,6 +751,7 @@ document.addEventListener('change',function(ev){
 });
 document.addEventListener('keydown',function(ev){if(ev.key==='Escape')closeSheet()});
 
+if(S.profil&&syncLinks())save();
 render();
 })();
 </script>
